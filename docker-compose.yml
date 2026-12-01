@@ -1,0 +1,35 @@
+# Local full stack:  docker compose up --build   →  UI http://localhost:8080  API http://localhost:8000
+# The default DB password below is for LOCAL use only; override via env / .env for anything else.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: inventory
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-inventory_local_only}
+      POSTGRES_DB: inventory
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U inventory"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgresql://inventory:${POSTGRES_PASSWORD:-inventory_local_only}@db:5432/inventory
+      CORS_ORIGINS: http://localhost:8080
+      API_KEY: ${API_KEY:-}
+    ports: ["8000:8000"]
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:8000
+    depends_on: [api]
+    ports: ["8080:8080"]
+
+volumes:
+  pgdata:
